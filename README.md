@@ -9,6 +9,7 @@ Engineer MCP is a Model Context Protocol server for mechanical-engineering calcu
 It gives coding agents verified answers for beams, bolts, springs, shafts, bearings, stress, sections, fits, and units.
 Every result shows the formula, the method, and the source.
 
+Release 0.15 adds an optional finite-life S-N estimate on `fatigue_analysis`.
 Release 0.14 adds paired fatigue uncertainty interactions with four corner checks.
 Release 0.13 adds an optional fatigue screen for the governing shaft load case.
 Release 0.12 adds a deterministic uncertainty sweep for fatigue inputs.
@@ -30,7 +31,7 @@ The release covers these domains:
 - Shaft combined bending and torque load-case comparison on round sections.
 - Bearing rating life to ISO 281.
 - von Mises equivalent stress.
-- Fatigue analysis for cyclic loads.
+- Fatigue analysis for cyclic loads with an optional finite-life S-N estimate.
 - Cross-section properties.
 - Press and shrink fit analysis by Lamé theory.
 - Standard steel section catalog to EN 10365.
@@ -72,7 +73,7 @@ Warnings surface when a method uses an approximation.
 | `shaft_load_cases` | Combined bending and torque cases with optional governing-row fatigue screening. |
 | `bearing_life` | ISO 281 rating life in revolutions and hours. |
 | `von_mises` | Equivalent stress and yield safety factor. |
-| `fatigue_analysis` | Endurance limit and fatigue safety factor for cyclic loads. |
+| `fatigue_analysis` | Endurance limit, fatigue safety factor, and optional finite-life cycle estimate. |
 | `fatigue_damage` | Miner damage and repeated-spectrum life from an S-N curve. |
 | `unit_convert` | Conversion between compatible units. |
 | `material_lookup` | Curated mechanical properties of materials. |
@@ -89,6 +90,7 @@ See [docs/tolerance-stack.md](docs/tolerance-stack.md) for the stack model and a
 See [docs/shaft-load-cases.md](docs/shaft-load-cases.md) for the load-case model and limits.
 See [docs/uncertainty-sweep.md](docs/uncertainty-sweep.md) for the sweep model and limits.
 See [docs/uncertainty-interactions.md](docs/uncertainty-interactions.md) for the interaction model and limits.
+See [docs/finite-life-fatigue.md](docs/finite-life-fatigue.md) for the S-N lookup model and limits.
 See [ROADMAP.md](ROADMAP.md) for release status and future milestones.
 
 ## Architecture
@@ -247,6 +249,23 @@ Method: Fatigue analysis by endurance limit and mean-stress criterion
 Formula: Se' = 0.5 Sut for steel, Se = ka kb kc kd ke kf Se', 1/n = sigma_a/Se + sigma_m/Sut
 References:
   - Shigley's Mechanical Engineering Design (Tenth edition, 2015)
+```
+
+A call to `fatigue_analysis` with an S-N curve when infinite-life margin fails:
+
+```text
+Fatigue safety factor                    0.32
+Estimated allowable cycles                  1
+Finite-life margin                     0.0001
+
+Method: Fatigue analysis by endurance limit and mean-stress criterion
+Meta:
+  - finiteLifeInterpolationRule: log-log interpolation with Goodman correction (see docs)
+References:
+  - Shigley's Mechanical Engineering Design (Tenth edition, 2015)
+Warnings:
+  - The fatigue safety factor is below 1. The part does not meet the infinite-life requirement.
+  - The corrected alternating stress exceeds the highest S-N point. The estimated cycle life uses log-log extrapolation.
 ```
 
 A call to `uncertainty_sweep` ranks two fatigue inputs for the same baseline:
@@ -485,6 +504,8 @@ It covers the engines, the unit layer, the database, the tools, the catalog data
 - HTTP accepts request bodies up to 1 MiB.
 - The tolerance stack models linear dimensions only.
   It does not model geometric tolerancing, correlation, angular errors, or Monte Carlo distributions.
+- The finite-life option on `fatigue_analysis` uses Goodman correction and log-log S-N lookup.
+  It does not replace variable-amplitude damage analysis.
 - The shaft load-case tool models round sections with plane-stress von Mises stress.
   It does not model axial load, keyways, stress concentrations, variable-amplitude loading, or finite life.
   Its optional fatigue screen treats the governing von Mises stress as mean stress.

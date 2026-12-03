@@ -99,13 +99,11 @@ Acceptance criteria:
 
 Verification: `npm test -- tests/uncertainty-interactions.test.ts tests/tools.test.ts`, `npm run typecheck`, `npm run build`, and `npm run demo`.
 
-## Future milestones
-
-### milestone-finite-life-fatigue — planned
+### milestone-finite-life-fatigue — complete
 
 User-visible outcome: estimate finite-life fatigue margin when infinite-life design does not pass.
 
-Bounded deliverable: add a documented finite-life S-N estimate beside the existing endurance-limit check.
+Bounded deliverable: extend `fatigue_analysis` with an optional S-N curve and documented log-log interpolation rule.
 
 Acceptance criteria:
 
@@ -114,7 +112,12 @@ Acceptance criteria:
 - Preserve the existing infinite-life result and API.
 - Test interpolation endpoints and unsupported curve shapes.
 
-Verification: `npm test -- tests/finite-life-fatigue.test.ts tests/tools.test.ts`, `npm run typecheck`, and `npm run build`.
+Verification: `npm test -- tests/finite-life-fatigue.test.ts tests/fatigue.test.ts tests/tools.test.ts`, `npm run typecheck`, `npm run build`, and `npm run demo`.
+
+Evidence: `src/engine/sn-curve.ts` centralizes S-N validation and lookup shared with `fatigue_damage`.
+`meta.finiteLifeInterpolationRule` documents the Goodman plus log-log rule in the MCP envelope.
+
+## Future milestones
 
 ### milestone-sweep-batch — planned
 
@@ -131,12 +134,42 @@ Acceptance criteria:
 
 Verification: `npm test -- tests/sweep-batch.test.ts tests/tools.test.ts`, `npm run typecheck`, and `npm run build`.
 
+### milestone-fatigue-material-sn — planned
+
+User-visible outcome: start a finite-life estimate from a material record instead of a hand-built S-N array.
+
+Bounded deliverable: accept a material name and a bounded default S-N template with explicit override points.
+
+Acceptance criteria:
+
+- Resolve ultimate strength from `material_lookup` when the caller omits it.
+- Merge caller S-N overrides with documented defaults.
+- Reject materials without fatigue data.
+- Test envelope provenance links both material and fatigue references.
+
+Verification: `npm test -- tests/fatigue-material-sn.test.ts tests/tools.test.ts`, `npm run typecheck`, and `npm run build`.
+
+### milestone-tolerance-gd-t-note — planned
+
+User-visible outcome: explain when a linear stack is not valid for a geometric tolerance chain.
+
+Bounded deliverable: add a reference note row on `tolerance_stack` when dimensions use mixed datums.
+
+Acceptance criteria:
+
+- Detect when subtracted dimensions use different implied datums in names.
+- Emit a non-blocking warning and a linked GD&T reference row.
+- Preserve all numeric stack results.
+- Test fixture stacks with and without the warning trigger.
+
+Verification: `npm test -- tests/tolerance-stack.test.ts tests/tools.test.ts`, `npm run typecheck`, and `npm run build`.
+
 ## Release evidence
 
 The local CI workflow runs typechecking, tests, builds, the demo, HTTP smoke checks, CLI checks, and package checks.
 
+Release 0.15 adds optional finite-life S-N estimates on `fatigue_analysis`.
 Release 0.14 adds paired fatigue uncertainty interactions with corner endpoint checks.
 Release 0.13 adds the governing-row shaft fatigue screen.
-The HTTP tool-count contract now expects 17 registered tools.
-The latest GitHub Actions run on `main` completed successfully for commit `43201570130`.
+The HTTP tool-count contract still expects 17 registered tools.
 Local verification should run `npm run typecheck`, `npm test`, `npm run build`, `npm run demo`, and `npm run smoke:http`.

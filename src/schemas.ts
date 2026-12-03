@@ -165,6 +165,23 @@ export const fatigueSchema = z.object({
     .optional()
     .describe("Reliability in percent. Sets ke from the standard table. Overridden by reliabilityFactor."),
   miscellaneousFactor: z.number().positive().optional().describe("Marin miscellaneous factor kf. Defaults to 1."),
+  snCurve: z
+    .array(
+      z.object({
+        cycles: z.number().int().positive(),
+        alternatingStress: z.number().positive(),
+      }),
+    )
+    .min(2)
+    .max(50)
+    .optional()
+    .describe("Optional S-N curve for finite-life cycle estimate when infinite-life margin is low."),
+  requiredCycles: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Design life in cycles. Enables finiteLifeMargin when snCurve is present."),
   outputUnits,
 });
 

@@ -67,7 +67,7 @@ const TOOL_SCHEMAS: Record<string, ToolDef> = {
   },
   fatigue_analysis: {
     description:
-      "Endurance limit and fatigue safety factor for cyclic loading. Uses the modified Marin method for steel and a mean-stress criterion.",
+      "Endurance limit and fatigue safety factor for cyclic loading. Uses the modified Marin method for steel and a mean-stress criterion. An optional S-N curve adds a finite-life cycle estimate.",
     schema: fatigueSchema,
   },
   fatigue_damage: {

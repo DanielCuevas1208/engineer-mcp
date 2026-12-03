@@ -402,6 +402,26 @@ describe("fatigue_analysis tool", () => {
     });
     expect(response.ok).toBe(false);
   });
+
+  it("returns finite-life quantities when an S-N curve is supplied", () => {
+    setup();
+    const response = handlers.fatigue_analysis({
+      ultimateStrength: 800e6,
+      meanStress: 0,
+      alternatingStress: 320e6,
+      snCurve: [
+        { cycles: 1_000, alternatingStress: 600e6 },
+        { cycles: 100_000, alternatingStress: 400e6 },
+        { cycles: 1_000_000, alternatingStress: 300e6 },
+      ],
+      requiredCycles: 50_000,
+    });
+    const result = expectOk(response);
+    expect(result.quantities.some((q) => q.key === "estimatedAllowableCycles")).toBe(true);
+    expect(result.quantities.some((q) => q.key === "finiteLifeMargin")).toBe(true);
+    expect(result.meta?.finiteLifeInterpolationRule).toBeTruthy();
+    expect(result.references.map((r) => r.id)).toContain("shigley-2015");
+  });
 });
 
 describe("shaft_load_cases tool", () => {
