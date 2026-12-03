@@ -148,6 +148,7 @@ async function main(): Promise<void> {
     ["bearing_life", toolHandlers.bearing_life],
     ["von_mises", toolHandlers.von_mises],
     ["fatigue_analysis", toolHandlers.fatigue_analysis],
+    ["fatigue_analysis (finite life)", toolHandlers.fatigue_analysis],
     ["uncertainty_sweep", toolHandlers.uncertainty_sweep],
     ["uncertainty_interactions", toolHandlers.uncertainty_interactions],
     ["unit_convert", toolHandlers.unit_convert],
@@ -227,6 +228,18 @@ async function main(): Promise<void> {
       surfaceFinish: "ground",
       reliability: 90,
       outputUnits: { enduranceLimit: "MPa" },
+    },
+    {
+      ultimateStrength: 800e6,
+      meanStress: 500e6,
+      alternatingStress: 500e6,
+      enduranceLimit: 200e6,
+      snCurve: [
+        { cycles: 1_000, alternatingStress: 600e6 },
+        { cycles: 100_000, alternatingStress: 400e6 },
+        { cycles: 1_000_000, alternatingStress: 300e6 },
+      ],
+      requiredCycles: 10_000,
     },
     {
       calculation: "fatigue_analysis",

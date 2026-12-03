@@ -5,6 +5,7 @@ export {
   analyzeFatigue,
   enduranceLimit,
   FATIGUE_METHOD,
+  FINITE_LIFE_SN_RULE,
   reliabilityFactor,
   surfaceFactor,
   type FatigueCriterion,

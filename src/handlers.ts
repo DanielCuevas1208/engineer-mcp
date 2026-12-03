@@ -447,6 +447,8 @@ function fatigueHandler(ctx: AppContext): Handler {
         reliabilityFactor: input.reliabilityFactor as number | undefined,
         reliability: input.reliability as number | undefined,
         miscellaneousFactor: input.miscellaneousFactor as number | undefined,
+        snCurve: input.snCurve as FatigueDamageInput["snCurve"] | undefined,
+        requiredCycles: input.requiredCycles as number | undefined,
       });
       return buildResult(ctx, "fatigue_analysis", computation, input.outputUnits as Record<string, string> | undefined);
     } catch (error) {

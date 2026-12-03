@@ -208,9 +208,12 @@ Inputs:
 - `sizeFactor`, `loadFactor`, `temperatureFactor`, `miscellaneousFactor`: Marin correction factors. Each defaults to `1`.
 - `reliabilityFactor`: reliability factor. The default is `1`.
 - `reliability`: reliability in percent from 50 to 99.99. Sets the reliability factor from the standard table.
+- `snCurve`: optional S-N points for a finite-life cycle estimate. See [finite-life-fatigue.md](finite-life-fatigue.md).
+- `requiredCycles`: positive integer design life. Reports `finiteLifeMargin` when `snCurve` is present.
 - `outputUnits`: optional unit overrides.
 
 The tool warns when the static yield check governs the design. It warns when the fatigue safety factor falls below unity.
+When you pass `snCurve`, the result also lists corrected stress, estimated cycles, and the log-log interpolation rule in `meta`.
 
 Example:
 

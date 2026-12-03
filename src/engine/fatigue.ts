@@ -1,4 +1,7 @@
 import type { Computation, MethodRecord, Quantity } from "../types.js";
+import { allowableCycles, validateSNCurve, type SNCurvePoint } from "./sn-curve.js";
+
+export type { SNCurvePoint };
 
 export type SurfaceFinish = "ground" | "machined" | "cold_drawn" | "hot_rolled" | "as_forged";
 
@@ -21,7 +24,12 @@ export type FatigueInput = EnduranceLimitInput & {
   meanStress: number;
   alternatingStress: number;
   criterion?: FatigueCriterion;
+  snCurve?: SNCurvePoint[];
+  requiredCycles?: number;
 };
+
+export const FINITE_LIFE_SN_RULE =
+  "The tool interpolates log(alternating stress) versus log(cycles) between adjacent S-N points. It applies the Goodman mean-stress correction before lookup.";
 
 export const FATIGUE_METHOD: MethodRecord = {
   id: "fatigue-analysis",
@@ -232,6 +240,75 @@ export function analyzeFatigue(input: FatigueInput): Computation {
     quantities.push(quantityStatic);
   }
 
+  if (input.snCurve !== undefined) {
+    validateSNCurve(input.snCurve);
+    const correctedAlternatingStress = goodmanEquivalentAlternatingStress(
+      input.meanStress,
+      input.alternatingStress,
+      input.ultimateStrength,
+    );
+    const allowable = allowableCycles(correctedAlternatingStress, input.snCurve);
+    quantities.push({
+      key: "snCorrectedAlternatingStress",
+      label: "S-N corrected alternating stress",
+      value: correctedAlternatingStress,
+      unit: "Pa",
+      description: "Alternating stress after Goodman mean-stress correction for S-N lookup.",
+    });
+    if (allowable.infinite) {
+      quantities.push({
+        key: "estimatedAllowableCycles",
+        label: "Estimated allowable cycles",
+        value: Number.POSITIVE_INFINITY,
+        unit: "",
+        description:
+          "The corrected stress lies at or below the endurance region of the supplied S-N curve. The part is treated as infinite life on this curve.",
+      });
+    } else {
+      quantities.push({
+        key: "estimatedAllowableCycles",
+        label: "Estimated allowable cycles",
+        value: allowable.cycles,
+        unit: "",
+        description: allowable.extrapolated
+          ? "Cycles from log-log extrapolation above the highest S-N point."
+          : "Cycles from log-log interpolation between adjacent S-N points.",
+      });
+      if (allowable.extrapolated) {
+        warnings.push(
+          "The corrected alternating stress exceeds the highest S-N point. The estimated cycle life uses log-log extrapolation.",
+        );
+      }
+    }
+    if (input.requiredCycles !== undefined) {
+      if (!Number.isInteger(input.requiredCycles) || input.requiredCycles <= 0) {
+        throw new Error("requiredCycles must be a positive integer.");
+      }
+      if (allowable.infinite) {
+        quantities.push({
+          key: "finiteLifeMargin",
+          label: "Finite-life margin",
+          value: Number.POSITIVE_INFINITY,
+          unit: "",
+          description: `Required cycles ${input.requiredCycles} are below the S-N endurance region.`,
+        });
+      } else {
+        quantities.push({
+          key: "finiteLifeMargin",
+          label: "Finite-life margin",
+          value: allowable.cycles / input.requiredCycles,
+          unit: "",
+          description: "Estimated allowable cycles divided by the stated required cycles.",
+        });
+      }
+    }
+  }
+
+  const meta: Record<string, string | number> | undefined =
+    input.snCurve !== undefined
+      ? { finiteLifeInterpolationRule: FINITE_LIFE_SN_RULE }
+      : undefined;
+
   return {
     method: FATIGUE_METHOD,
     inputs: {
@@ -248,6 +325,8 @@ export function analyzeFatigue(input: FatigueInput): Computation {
       reliabilityFactor: input.reliabilityFactor,
       reliability: input.reliability,
       miscellaneousFactor: input.miscellaneousFactor,
+      snCurve: input.snCurve,
+      requiredCycles: input.requiredCycles,
     },
     quantities,
     safetyFactor: {
@@ -259,6 +338,7 @@ export function analyzeFatigue(input: FatigueInput): Computation {
     },
     referenceIds: FATIGUE_METHOD.referenceIds,
     warnings,
+    meta,
   };
 }
 
