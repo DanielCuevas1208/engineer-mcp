@@ -468,6 +468,27 @@ Outputs:
 - `sweptParameterCount`: number of independent sweeps.
 - `rows`: endpoint values, safety factors, ranks, units, assumptions, and reference IDs.
 
+## uncertainty_sweep_batch
+
+Run one to three independent `fatigue_analysis` sweeps in one call.
+
+Inputs:
+
+- `definitions`: definitions with optional `id`, `calculation`, `baseline`, and `sweeps`.
+- `sweeps`: one to five numeric inputs per definition.
+
+Outputs:
+
+- `definitionCount`: number of definitions.
+- `sweepCount`: total number of swept parameters.
+- `largestAbsoluteEffect`: largest endpoint safety-factor change in the batch.
+- `rows`: ranked rows with `definitionId`, `definitionIndex`, units, assumptions, and reference IDs.
+
+Ranks restart at one for each definition.
+The tool rejects mixed calculation types and duplicate parameter sets.
+
+See [uncertainty-sweep-batch.md](uncertainty-sweep-batch.md) for the full example and limits.
+
 The tool changes one input per row.
 It does not estimate probability or input interaction.
 

@@ -117,22 +117,25 @@ Verification: `npm test -- tests/finite-life-fatigue.test.ts tests/fatigue.test.
 Evidence: `src/engine/sn-curve.ts` centralizes S-N validation and lookup shared with `fatigue_damage`.
 `meta.finiteLifeInterpolationRule` documents the Goodman plus log-log rule in the MCP envelope.
 
-## Future milestones
+### milestone-sweep-batch — complete
 
-### milestone-sweep-batch — planned
+User-visible outcome: compare several one-factor fatigue sweeps in one agent call.
 
-User-visible outcome: compare several one-factor sweeps in one agent call with less overhead.
-
-Bounded deliverable: add a bounded multi-calculation batch wrapper that reuses existing sweep engines.
+Bounded deliverable: add `uncertainty_sweep_batch` with up to three independent definitions.
 
 Acceptance criteria:
 
 - Accept up to three independent sweep definitions in one request.
-- Return separate ranked rows per definition with shared provenance policy.
+- Return separate ranked rows for each definition.
+- Preserve units, fixed-input assumptions, and the shared fatigue reference on every row.
 - Reject mixed calculation types and duplicate parameter sets.
-- Test batch endpoints against individual tool calls.
+- Match batch endpoint rows against individual `uncertainty_sweep` calls.
 
-Verification: `npm test -- tests/sweep-batch.test.ts tests/tools.test.ts`, `npm run typecheck`, and `npm run build`.
+Verification: `npm test -- tests/uncertainty-sweep-batch.test.ts tests/tools.test.ts`, `npm run typecheck`, `npm run build`, and `npm run smoke:http`.
+
+Evidence: `uncertainty_sweep_batch` adds definition IDs and per-definition ranks while reusing the existing sweep engine.
+
+## Future milestones
 
 ### milestone-fatigue-material-sn — planned
 
@@ -168,8 +171,9 @@ Verification: `npm test -- tests/tolerance-stack.test.ts tests/tools.test.ts`, `
 
 The local CI workflow runs typechecking, tests, builds, the demo, HTTP smoke checks, CLI checks, and package checks.
 
+Release 0.16 adds batched fatigue uncertainty sweeps with separate definition ranks.
 Release 0.15 adds optional finite-life S-N estimates on `fatigue_analysis`.
 Release 0.14 adds paired fatigue uncertainty interactions with corner endpoint checks.
 Release 0.13 adds the governing-row shaft fatigue screen.
-The HTTP tool-count contract still expects 17 registered tools.
+The HTTP tool-count contract expects 18 registered tools.
 Local verification should run `npm run typecheck`, `npm test`, `npm run build`, `npm run demo`, and `npm run smoke:http`.

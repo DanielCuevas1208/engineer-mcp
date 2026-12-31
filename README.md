@@ -7,9 +7,31 @@
 
 Connect an MCP client to mechanical engineering calculations and inspect the assumptions and warnings behind each result. Use stdio for a desktop client or HTTP for a service.
 
-[Detailed reference](REFERENCE.md) · [Tools](REFERENCE.md#tools) · [Architecture](REFERENCE.md#architecture)
+[Detailed reference](REFERENCE.md) · [Tools](REFERENCE.md#tools) · [Architecture](REFERENCE.md#architecture) · [Roadmap](ROADMAP.md)
 
 [Development plan and acceptance checks](DIRECTION.md)
+
+## Use case
+
+Use `uncertainty_sweep_batch` to compare separate fatigue evidence groups in one agent call.
+Each group keeps its own baseline, rank, units, assumptions, and source reference.
+
+## Prerequisites
+
+Install Node.js 22.13 or newer.
+
+## Runnable example
+
+```powershell
+npm ci
+npm run build
+npm run demo
+```
+
+## Expected result
+
+The demo prints a baseline safety factor and ranked rows for each batch definition.
+The output includes units, assumptions, method details, and references.
 
 ## Quick start
 
@@ -52,7 +74,7 @@ Warnings surface when a method uses an approximation.
 | `npm run smoke:http` | Run the HTTP transport smoke check. |
 | `npm run dev` | Start the server from source. |
 | `npm run start:http` | Start the HTTP transport from `dist/`. |
-| `npm run verify:http` | Run the built HTTP smoke test. |
+| `node scripts/http-smoke.mjs` | Run the in-process HTTP smoke test. |
 
 ## Limitations
 
@@ -101,6 +123,10 @@ Warnings surface when a method uses an approximation.
 - The uncertainty interaction tool supports `fatigue_analysis` and one parameter pair.
   It evaluates four corners only.
   It does not sample between endpoints.
+- The batch sweep tool supports up to three `fatigue_analysis` definitions.
+  It does not combine definitions or estimate probability.
+
+See the [CI workflow](https://github.com/DanielCuevas1208/engineer-mcp/actions/workflows/ci.yml) for the repository verification gate.
 
 Check the cited sources for exact values.
 

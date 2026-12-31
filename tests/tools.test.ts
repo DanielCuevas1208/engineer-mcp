@@ -35,7 +35,7 @@ function expectOk(response: Awaited<ReturnType<Handler>>): ToolResult {
 }
 
 describe("tool registry", () => {
-  it("registers all seventeen tools", () => {
+  it("registers all eighteen tools", () => {
     expect(listTools().sort()).toEqual(
       [
         "beam_bending",
@@ -51,6 +51,7 @@ describe("tool registry", () => {
         "fatigue_damage",
         "uncertainty_sweep",
         "uncertainty_interactions",
+        "uncertainty_sweep_batch",
         "tolerance_stack",
         "unit_convert",
         "material_lookup",

@@ -65,3 +65,9 @@ export {
   type UncertaintyInteractionEndpoint,
   type UncertaintyInteractionsInput,
 } from "./uncertainty-interactions.js";
+export {
+  analyzeUncertaintySweepBatch,
+  UNCERTAINTY_SWEEP_BATCH_METHOD,
+  type UncertaintySweepBatchDefinition,
+  type UncertaintySweepBatchInput,
+} from "./uncertainty-sweep-batch.js";

@@ -19,6 +19,7 @@ import {
   shaftLoadCasesSchema,
   uncertaintySweepSchema,
   uncertaintyInteractionsSchema,
+  uncertaintySweepBatchSchema,
   unitConvertSchema,
 } from "./schemas.js";
 import type { ToolResult } from "./types.js";
@@ -93,6 +94,11 @@ const TOOL_SCHEMAS: Record<string, ToolDef> = {
     description:
       "Evaluate four fatigue endpoint corners for one parameter pair. Report interaction beside one-factor spans with units and provenance.",
     schema: uncertaintyInteractionsSchema,
+  },
+  uncertainty_sweep_batch: {
+    description:
+      "Run up to three independent fatigue endpoint sweep definitions in one call. Keep ranks, units, assumptions, and provenance separate.",
+    schema: uncertaintySweepBatchSchema,
   },
   unit_convert: {
     description: "Convert a value between compatible units. Rejects mismatched dimensions and quantity categories.",

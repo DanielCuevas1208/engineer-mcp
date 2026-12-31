@@ -14,6 +14,8 @@
 
 ## Version notes
 
+Release 0.16 adds batched fatigue uncertainty sweeps with separate definition ranks.
+
 Release 0.15 adds an optional finite-life S-N estimate on `fatigue_analysis`.
 
 Release 0.14 adds paired fatigue uncertainty interactions with four corner checks.
@@ -51,6 +53,7 @@ The release covers these domains:
 - Signed dimensional tolerance stacks with worst-case and independent RSS bounds.
 - One-factor fatigue uncertainty sweeps with ranked endpoint effects.
 - Paired fatigue uncertainty interactions with one-factor spans and corner rows.
+- Batched fatigue uncertainty sweeps with separate definition ranks.
 - Material property lookup.
 - Stdio and HTTP transports.
   The HTTP mode serves the same tools over the Streamable HTTP protocol.
@@ -76,6 +79,7 @@ The release covers these domains:
 | `tolerance_stack` | Signed worst-case and independent RSS dimensional tolerance stacks. |
 | `uncertainty_sweep` | Rank one-factor fatigue endpoint effects with units and assumptions. |
 | `uncertainty_interactions` | Compare two fatigue inputs at four corners with an interaction effect. |
+| `uncertainty_sweep_batch` | Run up to three independent fatigue sweeps with separate ranks and provenance. |
 
 See [docs/mcp-tools.md](docs/mcp-tools.md) for the full reference.
 See [docs/section-catalog.md](docs/section-catalog.md) for the covered range, the value provenance, and the data audit.
@@ -85,6 +89,7 @@ See [docs/tolerance-stack.md](docs/tolerance-stack.md) for the stack model and a
 See [docs/shaft-load-cases.md](docs/shaft-load-cases.md) for the load-case model and limits.
 See [docs/uncertainty-sweep.md](docs/uncertainty-sweep.md) for the sweep model and limits.
 See [docs/uncertainty-interactions.md](docs/uncertainty-interactions.md) for the interaction model and limits.
+See [docs/uncertainty-sweep-batch.md](docs/uncertainty-sweep-batch.md) for the batch model and limits.
 See [docs/finite-life-fatigue.md](docs/finite-life-fatigue.md) for the S-N lookup model and limits.
 See [ROADMAP.md](ROADMAP.md) for release status and future milestones.
 
@@ -268,6 +273,23 @@ Warnings:
   - The sweep does not model interactions between uncertain inputs.
 ```
 
+A call to `uncertainty_sweep_batch` keeps two independent fatigue evidence groups separate:
+
+```text
+Sweep definition count                    2
+Total swept parameter count               2
+
+Rows:
+  - mean-stress #1 meanStress | 60–100 MPa | effect 0.1967
+  - alternating-stress #1 alternatingStress | 100–140 MPa | effect 0.4908
+
+Method: Batched one-factor fatigue sensitivity sweep
+References:
+  - Shigley's Mechanical Engineering Design (Tenth edition, 2015)
+```
+
+Ranks restart at one for each definition.
+
 A call to `uncertainty_interactions` compares mean stress and alternating stress at four corners:
 
 ```text
@@ -424,6 +446,7 @@ See [docs/transport.md](docs/transport.md) for the full HTTP reference.
 
 The test suite is deterministic and offline.
 It covers the engines, the unit layer, the database, the tools, the catalog data, and the HTTP transport.
+Use the [CI workflow](https://github.com/DanielCuevas1208/engineer-mcp/actions/workflows/ci.yml) as the repository verification gate.
 
 - The CI matrix tests Node 22 and Node 24.
 - The HTTP tests run a real server on an ephemeral port.

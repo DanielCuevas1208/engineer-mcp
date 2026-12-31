@@ -312,6 +312,34 @@ export const uncertaintyInteractionsSchema = z.object({
 
 export type UncertaintyInteractionsSchemaInput = z.infer<typeof uncertaintyInteractionsSchema>;
 
+export const uncertaintySweepBatchSchema = z.object({
+  definitions: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80).optional().describe("Stable label for the definition rows."),
+        calculation: z.string().min(1).describe("Calculation to sweep. All definitions must use the same calculation."),
+        baseline: fatigueSchema.omit({ outputUnits: true }).describe("Baseline inputs for the fatigue_analysis calculation. Stress values use pascals."),
+        sweeps: z
+          .array(
+            z.object({
+              parameter: fatigueSweepParameterSchema.describe("Numeric fatigue input to vary independently."),
+              low: z.number().describe("Lower endpoint in unit."),
+              high: z.number().describe("Upper endpoint in unit."),
+              unit: z.string().min(1).optional().describe("Unit for the endpoints. Stress defaults to Pa; factors use 1; reliability uses percent."),
+            }),
+          )
+          .min(1)
+          .max(5)
+          .describe("One to five independent endpoint sweeps for this definition."),
+      }),
+    )
+    .min(1)
+    .max(3)
+    .describe("One to three independent sweep definitions."),
+});
+
+export type UncertaintySweepBatchSchemaInput = z.infer<typeof uncertaintySweepBatchSchema>;
+
 const shaftFatigueScreenSchema = fatigueSchema
   .omit({ meanStress: true, alternatingStress: true, yieldStrength: true, outputUnits: true })
   .partial()

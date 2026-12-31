@@ -61,6 +61,12 @@ function show(name: string, handler: Handler, input: Record<string, unknown>): v
           );
           continue;
         }
+        if (row.definitionId !== undefined && row.parameter !== undefined) {
+          console.log(
+            `  - ${String(row.definitionId)} #${row.rank} ${String(row.parameter)} | ${row.lowValue}–${row.highValue} ${row.inputUnit} | SF ${formatNumber(Number(row.lowFatigueSafetyFactor))} → ${formatNumber(Number(row.highFatigueSafetyFactor))} | effect ${formatNumber(Number(row.absoluteEffect))}`,
+          );
+          continue;
+        }
         if (row.parameter !== undefined && row.rowKind === "one_factor") {
           console.log(
             `  - one-factor ${String(row.parameter)} | ${row.lowValue}–${row.highValue} ${row.inputUnit} | SF ${formatNumber(Number(row.lowFatigueSafetyFactor))} → ${formatNumber(Number(row.highFatigueSafetyFactor))} | effect ${formatNumber(Number(row.absoluteEffect))}`,
@@ -125,6 +131,7 @@ type ToolHandlers = {
   fatigue_analysis: Handler;
   uncertainty_sweep: Handler;
   uncertainty_interactions: Handler;
+  uncertainty_sweep_batch: Handler;
   unit_convert: Handler;
   material_lookup: Handler;
   section_catalog: Handler;
@@ -151,6 +158,7 @@ async function main(): Promise<void> {
     ["fatigue_analysis (finite life)", toolHandlers.fatigue_analysis],
     ["uncertainty_sweep", toolHandlers.uncertainty_sweep],
     ["uncertainty_interactions", toolHandlers.uncertainty_interactions],
+    ["uncertainty_sweep_batch", toolHandlers.uncertainty_sweep_batch],
     ["unit_convert", toolHandlers.unit_convert],
     ["unit_convert (torque to energy)", toolHandlers.unit_convert],
     ["unit_convert (dynamic viscosity)", toolHandlers.unit_convert],
@@ -276,6 +284,36 @@ async function main(): Promise<void> {
         highB: 140,
         unitB: "MPa",
       },
+    },
+    {
+      definitions: [
+        {
+          id: "mean-stress",
+          calculation: "fatigue_analysis",
+          baseline: {
+            ultimateStrength: 690e6,
+            yieldStrength: 580e6,
+            meanStress: 80e6,
+            alternatingStress: 120e6,
+            surfaceFinish: "ground",
+            reliability: 90,
+          },
+          sweeps: [{ parameter: "meanStress", low: 60, high: 100, unit: "MPa" }],
+        },
+        {
+          id: "alternating-stress",
+          calculation: "fatigue_analysis",
+          baseline: {
+            ultimateStrength: 690e6,
+            yieldStrength: 580e6,
+            meanStress: 80e6,
+            alternatingStress: 120e6,
+            surfaceFinish: "ground",
+            reliability: 90,
+          },
+          sweeps: [{ parameter: "alternatingStress", low: 100, high: 140, unit: "MPa" }],
+        },
+      ],
     },
     {
       value: 1000,

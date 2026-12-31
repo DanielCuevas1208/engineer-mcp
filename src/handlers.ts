@@ -13,6 +13,7 @@ import {
   analyzeToleranceStack,
   analyzeUncertaintyInteractions,
   analyzeUncertaintySweep,
+  analyzeUncertaintySweepBatch,
   FATIGUE_SWEEP_PARAMETERS,
   type UncertaintyInteractionEndpoint,
   computeSection,
@@ -28,6 +29,7 @@ import {
   type ShaftLoadCaseSection,
   type FatigueSweepParameter,
   type UncertaintySweepCase,
+  type UncertaintySweepBatchDefinition,
 } from "./engine/index.js";
 import type { Computation, MethodRecord, Quantity, ReferenceRecord, ToolFailure, ToolResponse, ToolResult } from "./types.js";
 import type { UnitOutcome } from "./units/index.js";
@@ -700,76 +702,16 @@ function uncertaintyInteractionsHandler(ctx: AppContext): Handler {
 
 function uncertaintySweepHandler(ctx: AppContext): Handler {
   return (input) => {
-    if (input.calculation !== "fatigue_analysis") {
-      return failure("uncertainty_sweep", "Only the fatigue_analysis calculation is supported.", input);
+    const built = buildSweepDefinition(ctx, input, "uncertainty_sweep");
+    if (!built.ok) {
+      return failure("uncertainty_sweep", built.error, input);
     }
-    if (!input.baseline || typeof input.baseline !== "object") {
-      return failure("uncertainty_sweep", "Provide a baseline object.", input);
-    }
-    if (!Array.isArray(input.sweeps)) {
-      return failure("uncertainty_sweep", "Provide a sweeps array.", input);
-    }
-
-    const baseline = input.baseline as FatigueInput;
-    const sweeps: UncertaintySweepCase[] = [];
-    const seen = new Set<string>();
-    for (const [index, rawSweep] of (input.sweeps as unknown[]).entries()) {
-      if (!rawSweep || typeof rawSweep !== "object") {
-        return failure("uncertainty_sweep", `sweeps[${index}] must be an object.`, input);
-      }
-      const sweep = rawSweep as Record<string, unknown>;
-      const parameter = sweep.parameter;
-      if (typeof parameter !== "string" || !isFatigueSweepParameter(parameter)) {
-        return failure("uncertainty_sweep", `sweeps[${index}].parameter is not sweepable.`, input);
-      }
-      if (seen.has(parameter)) {
-        return failure("uncertainty_sweep", `Sweep parameters must be unique: ${parameter}.`, input);
-      }
-      seen.add(parameter);
-      const low = sweep.low;
-      const high = sweep.high;
-      if (typeof low !== "number" || typeof high !== "number") {
-        return failure("uncertainty_sweep", `sweeps[${index}] endpoints must be numbers.`, input);
-      }
-      if (!(low < high)) {
-        return failure("uncertainty_sweep", `sweeps[${index}].low must be smaller than high.`, input);
-      }
-
-      const unit = sweep.unit === undefined ? defaultSweepUnit(parameter) : sweep.unit;
-      if (typeof unit !== "string" || unit.length === 0) {
-        return failure("uncertainty_sweep", `sweeps[${index}].unit must be a non-empty string.`, input);
-      }
-      const lowNormalized = normalizeSweepValue(ctx, parameter, low, unit, `sweeps[${index}].low`);
-      if (!lowNormalized.ok) {
-        return failure("uncertainty_sweep", lowNormalized.error, input);
-      }
-      const highNormalized = normalizeSweepValue(ctx, parameter, high, unit, `sweeps[${index}].high`);
-      if (!highNormalized.ok) {
-        return failure("uncertainty_sweep", highNormalized.error, input);
-      }
-      const baselineValue = baseline[parameter];
-      if (typeof baselineValue !== "number" || !Number.isFinite(baselineValue)) {
-        return failure("uncertainty_sweep", `baseline.${parameter} must be provided as a finite number.`, input);
-      }
-      const baselineDisplay = displaySweepValue(ctx, parameter, baselineValue, unit, `baseline.${parameter}`);
-      if (!baselineDisplay.ok) {
-        return failure("uncertainty_sweep", baselineDisplay.error, input);
-      }
-
-      sweeps.push({
-        parameter,
-        low: lowNormalized.value,
-        high: highNormalized.value,
-        inputUnit: unit,
-        calculationUnit: lowNormalized.calculationUnit,
-        baselineDisplayValue: baselineDisplay.value,
-        lowDisplayValue: low,
-        highDisplayValue: high,
-      });
-    }
-
     try {
-      const computation = analyzeUncertaintySweep({ calculation: "fatigue_analysis", baseline, sweeps });
+      const computation = analyzeUncertaintySweep({
+        calculation: "fatigue_analysis",
+        baseline: built.definition.baseline,
+        sweeps: built.definition.sweeps,
+      });
       computation.inputs = {
         calculation: input.calculation,
         baseline: input.baseline,
@@ -780,6 +722,147 @@ function uncertaintySweepHandler(ctx: AppContext): Handler {
     } catch (error) {
       return failure("uncertainty_sweep", error instanceof Error ? error.message : String(error), input);
     }
+  };
+}
+
+function uncertaintySweepBatchHandler(ctx: AppContext): Handler {
+  return (input) => {
+    if (!Array.isArray(input.definitions)) {
+      return failure("uncertainty_sweep_batch", "Provide a definitions array.", input);
+    }
+
+    const calculationTypes = new Set<string>();
+    for (const rawDefinition of input.definitions as unknown[]) {
+      if (rawDefinition && typeof rawDefinition === "object") {
+        const calculation = (rawDefinition as Record<string, unknown>).calculation;
+        if (typeof calculation === "string") {
+          calculationTypes.add(calculation);
+        }
+      }
+    }
+    if (calculationTypes.size > 1) {
+      return failure("uncertainty_sweep_batch", "All definitions must use one calculation type.", input);
+    }
+
+    const definitions: UncertaintySweepBatchDefinition[] = [];
+    for (const [index, rawDefinition] of (input.definitions as unknown[]).entries()) {
+      if (!rawDefinition || typeof rawDefinition !== "object") {
+        return failure("uncertainty_sweep_batch", `definitions[${index}] must be an object.`, input);
+      }
+      const built = buildSweepDefinition(
+        ctx,
+        rawDefinition as Record<string, unknown>,
+        `definitions[${index}]`,
+      );
+      if (!built.ok) {
+        return failure("uncertainty_sweep_batch", built.error, input);
+      }
+      definitions.push(built.definition);
+    }
+
+    try {
+      const computation = analyzeUncertaintySweepBatch({ definitions });
+      computation.inputs = {
+        definitions: input.definitions,
+        calculationUnits: { stress: "Pa", factors: "1", reliability: "%" },
+      };
+      return buildResult(ctx, "uncertainty_sweep_batch", computation);
+    } catch (error) {
+      return failure("uncertainty_sweep_batch", error instanceof Error ? error.message : String(error), input);
+    }
+  };
+}
+
+type SweepDefinitionOutcome =
+  | { ok: true; definition: UncertaintySweepBatchDefinition }
+  | { ok: false; error: string };
+
+function buildSweepDefinition(
+  ctx: AppContext,
+  raw: Record<string, unknown>,
+  label: string,
+): SweepDefinitionOutcome {
+  if (raw.calculation !== "fatigue_analysis") {
+    return { ok: false, error: `${label} supports only the fatigue_analysis calculation.` };
+  }
+  if (!raw.baseline || typeof raw.baseline !== "object") {
+    return { ok: false, error: `${label}.baseline must be an object.` };
+  }
+  if (!Array.isArray(raw.sweeps)) {
+    return { ok: false, error: `${label}.sweeps must be an array.` };
+  }
+  if (raw.id !== undefined && (typeof raw.id !== "string" || raw.id.trim().length === 0)) {
+    return { ok: false, error: `${label}.id must be a non-empty string.` };
+  }
+
+  const baseline = raw.baseline as FatigueInput;
+  const sweeps: UncertaintySweepCase[] = [];
+  const seen = new Set<string>();
+  for (const [index, rawSweep] of (raw.sweeps as unknown[]).entries()) {
+    const sweepLabel = `${label}.sweeps[${index}]`;
+    if (!rawSweep || typeof rawSweep !== "object") {
+      return { ok: false, error: `${sweepLabel} must be an object.` };
+    }
+    const sweep = rawSweep as Record<string, unknown>;
+    const parameter = sweep.parameter;
+    if (typeof parameter !== "string" || !isFatigueSweepParameter(parameter)) {
+      return { ok: false, error: `${sweepLabel}.parameter is not sweepable.` };
+    }
+    if (seen.has(parameter)) {
+      return { ok: false, error: `Sweep parameters must be unique: ${parameter}.` };
+    }
+    seen.add(parameter);
+
+    const low = sweep.low;
+    const high = sweep.high;
+    if (typeof low !== "number" || typeof high !== "number") {
+      return { ok: false, error: `${sweepLabel} endpoints must be numbers.` };
+    }
+    if (!(low < high)) {
+      return { ok: false, error: `${sweepLabel}.low must be smaller than high.` };
+    }
+
+    const unit = sweep.unit === undefined ? defaultSweepUnit(parameter) : sweep.unit;
+    if (typeof unit !== "string" || unit.length === 0) {
+      return { ok: false, error: `${sweepLabel}.unit must be a non-empty string.` };
+    }
+    const lowNormalized = normalizeSweepValue(ctx, parameter, low, unit, `${sweepLabel}.low`);
+    if (!lowNormalized.ok) {
+      return { ok: false, error: lowNormalized.error };
+    }
+    const highNormalized = normalizeSweepValue(ctx, parameter, high, unit, `${sweepLabel}.high`);
+    if (!highNormalized.ok) {
+      return { ok: false, error: highNormalized.error };
+    }
+    const baselineValue = baseline[parameter];
+    if (typeof baselineValue !== "number" || !Number.isFinite(baselineValue)) {
+      return { ok: false, error: `${label}.baseline.${parameter} must be provided as a finite number.` };
+    }
+    const baselineDisplay = displaySweepValue(ctx, parameter, baselineValue, unit, `${label}.baseline.${parameter}`);
+    if (!baselineDisplay.ok) {
+      return { ok: false, error: baselineDisplay.error };
+    }
+
+    sweeps.push({
+      parameter,
+      low: lowNormalized.value,
+      high: highNormalized.value,
+      inputUnit: unit,
+      calculationUnit: lowNormalized.calculationUnit,
+      baselineDisplayValue: baselineDisplay.value,
+      lowDisplayValue: low,
+      highDisplayValue: high,
+    });
+  }
+
+  return {
+    ok: true,
+    definition: {
+      id: raw.id as string | undefined,
+      calculation: "fatigue_analysis",
+      baseline,
+      sweeps,
+    },
   };
 }
 
@@ -1277,6 +1360,7 @@ export function createHandlers(ctx: AppContext): Record<string, Handler> {
     fatigue_damage: fatigueDamageHandler(ctx),
     uncertainty_sweep: uncertaintySweepHandler(ctx),
     uncertainty_interactions: uncertaintyInteractionsHandler(ctx),
+    uncertainty_sweep_batch: uncertaintySweepBatchHandler(ctx),
     tolerance_stack: toleranceStackHandler(ctx),
     shaft_load_cases: shaftLoadCasesHandler(ctx),
     unit_convert: unitConvertHandler(ctx),

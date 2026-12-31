@@ -122,8 +122,8 @@ async function run() {
       throw new Error(`tools/list failed with status ${list.status}.`);
     }
     const tools = list.body.result?.tools ?? [];
-    if (tools.length !== 17) {
-      throw new Error(`Expected 17 tools, received ${tools.length}.`);
+    if (tools.length !== 18) {
+      throw new Error(`Expected 18 tools, received ${tools.length}.`);
     }
     if (!tools.some((tool) => tool.name === "beam_bending")) {
       throw new Error("Expected beam_bending in the tool list.");
@@ -192,6 +192,49 @@ async function run() {
       throw new Error("tools/call did not return the uncertainty_sweep result with provenance.");
     }
     console.log("  tools/call uncertainty_sweep: ok");
+
+    const batchCall = await rpc(mcpUrl, "tools/call", {
+      name: "uncertainty_sweep_batch",
+      arguments: {
+        definitions: [
+          {
+            id: "mean-stress",
+            calculation: "fatigue_analysis",
+            baseline: {
+              ultimateStrength: 690e6,
+              yieldStrength: 580e6,
+              meanStress: 80e6,
+              alternatingStress: 120e6,
+              surfaceFinish: "ground",
+              reliability: 90,
+            },
+            sweeps: [{ parameter: "meanStress", low: 60, high: 100, unit: "MPa" }],
+          },
+          {
+            id: "alternating-stress",
+            calculation: "fatigue_analysis",
+            baseline: {
+              ultimateStrength: 690e6,
+              yieldStrength: 580e6,
+              meanStress: 80e6,
+              alternatingStress: 120e6,
+              surfaceFinish: "ground",
+              reliability: 90,
+            },
+            sweeps: [{ parameter: "alternatingStress", low: 100, high: 140, unit: "MPa" }],
+          },
+        ],
+      },
+    }, init.sessionId);
+    if (
+      batchCall.status !== 200 ||
+      batchCall.body.result?.structuredContent?.tool !== "uncertainty_sweep_batch" ||
+      batchCall.body.result?.structuredContent?.rows?.length !== 2 ||
+      !batchCall.body.result?.structuredContent?.references?.some((reference) => reference.id === "shigley-2015")
+    ) {
+      throw new Error("tools/call did not return the uncertainty_sweep_batch result with provenance.");
+    }
+    console.log("  tools/call uncertainty_sweep_batch: ok");
 
     const shaftCall = await rpc(mcpUrl, "tools/call", {
       name: "shaft_load_cases",
